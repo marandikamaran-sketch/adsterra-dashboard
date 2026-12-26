@@ -16,7 +16,7 @@ const usersDB = {
 };
 
 // ISIKAN TOKEN API ADSTERRA ANDA DI SINI
-const ADSTERRA_API_KEY = "c8933ebcd563ae33757957c7d39a8c42";
+const ADSTERRA_API_KEY = "70fbdff30525470ba9112c82c234bd7f";
 const BASE_URL = "https://api3.adsterratools.com/publisher";
 
 app.post('/api/login', (req, res) => {
