@@ -13,11 +13,11 @@
         button { padding: 10px 15px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; }
         button:hover { background: #45a049; }
         
-        /* Area Filter Tanggal */
-        .filter-container { display: flex; align-items: center; gap: 15px; background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #eee; }
+        /* Area Filter Tanggal & Negara */
+        .filter-container { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 20px; border: 1px solid #eee; }
         .filter-group { display: flex; align-items: center; gap: 8px; }
         .filter-group label { font-size: 14px; font-weight: bold; color: #555; }
-        .filter-group input[type="date"] { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .filter-group input[type="date"], .filter-group select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; background: white; }
         
         table { width: 100%; border-collapse: collapse; margin-top: 10px; }
         th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
@@ -42,7 +42,7 @@
         <button class="logout-btn" onclick="logout()">Logout</button>
         <h2>Statistik Domain: <span id="domainName"></span></h2>
 
-        <!-- FILTER TANGGAL -->
+        <!-- FILTER TANGGAL & COUNTRY -->
         <div class="filter-container">
             <div class="filter-group">
                 <label>Dari:</label>
@@ -52,6 +52,26 @@
                 <label>Sampai:</label>
                 <input type="date" id="endDate">
             </div>
+            <div class="filter-group">
+                <label>Country:</label>
+                <select id="countryFilter">
+                    <option value="">Semua Negara (Total)</option>
+                    <option value="BREAKDOWN">Rincian Per Negara</option>
+                    <option value="ID">Indonesia (ID)</option>
+                    <option value="TH">Thailand (TH)</option>
+                    <option value="MY">Malaysia (MY)</option>
+                    <option value="SG">Singapore (SG)</option>
+                    <option value="PH">Philippines (PH)</option>
+                    <option value="VN">Vietnam (VN)</option>
+                    <option value="US">United States (US)</option>
+                    <option value="GB">United Kingdom (GB)</option>
+                    <option value="CA">Canada (CA)</option>
+                    <option value="AU">Australia (AU)</option>
+                    <option value="DE">Germany (DE)</option>
+                    <option value="IN">India (IN)</option>
+                    <option value="BR">Brazil (BR)</option>
+                </select>
+            </div>
             <button onclick="fetchStats()">Tampilkan</button>
         </div>
         
@@ -59,6 +79,7 @@
             <thead>
                 <tr>
                     <th>Domain</th>
+                    <th>Country</th>
                     <th>Impressions</th>
                     <th>Clicks</th>
                     <th>CTR</th>
@@ -73,7 +94,6 @@
     </div>
 
     <script>
-        // Tanggal default: Hari Ini
         const todayStr = new Date().toISOString().split('T')[0];
         document.getElementById('startDate').value = todayStr;
         document.getElementById('endDate').value = todayStr;
@@ -119,13 +139,13 @@
             const token = localStorage.getItem('token');
             const start = document.getElementById('startDate').value;
             const end = document.getElementById('endDate').value;
+            const country = document.getElementById('countryFilter').value;
 
             const tbody = document.getElementById('statsBody');
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Memuat data...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Memuat data...</td></tr>';
 
             try {
-                // Mengirim parameter tanggal via Query String
-                const res = await fetch(`/api/stats?start_date=${start}&finish_date=${end}`, {
+                const res = await fetch(`/api/stats?start_date=${start}&finish_date=${end}&country=${country}`, {
                     headers: { 'Authorization': token }
                 });
                 const stats = await res.json();
@@ -133,12 +153,12 @@
                 tbody.innerHTML = '';
 
                 if (stats.error) {
-                    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:red;">Error: ${stats.error}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:red;">Error: ${stats.error}</td></tr>`;
                     return;
                 }
 
                 if (!Array.isArray(stats) || stats.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">Belum ada data pada tanggal ini</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Belum ada data pada filter ini</td></tr>';
                     return;
                 }
 
@@ -146,6 +166,7 @@
                     tbody.innerHTML += `
                         <tr>
                             <td>${item.domain || '-'}</td>
+                            <td><strong>${item.country || 'Semua'}</strong></td>
                             <td>${item.impressions || 0}</td>
                             <td>${item.clicks || 0}</td>
                             <td>${typeof item.ctr === 'number' ? item.ctr + '%' : item.ctr}</td>
@@ -155,7 +176,7 @@
                     `;
                 });
             } catch (err) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:red;">Gagal terhubung ke server</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:red;">Gagal terhubung ke server</td></tr>';
             }
         }
     </script>
