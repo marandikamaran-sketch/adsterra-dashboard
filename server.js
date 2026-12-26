@@ -7,15 +7,15 @@ app.use(express.json());
 app.use(cors());
 app.use(express.static('public'));
 
-// DATABASE PENGGUNA (Tambahkan domainId jika Anda tahu ID-nya dari Adsterra, biarkan null jika ingin auto-detect)
+// DATABASE PENGGUNA
 const usersDB = {
-    "admin_ch7": { password: "ch7333", domain: "ch7news-update.blogspot.com", domainId:1896921 },
-    "admin_hese": { password: "hese222", domain: "heseasupan.blogspot.com", domainId:2871927 },
-    "admin_mgr": { password: "mgr123", domain: "mgronlinelive.blogspot.com", domainId:1885291 },
-    "admin_sprite": { password: "sprite444", domain: "spritebababi.blogspot.com", domainId:1909856 }
+    "admin_ch7": { password: "ch7333", domain: "ch7news-update.blogspot.com", domainId: 1896921 },
+    "admin_hese": { password: "hese222", domain: "heseasupan.blogspot.com", domainId: 2871927 },
+    "admin_mgr": { password: "mgr123", domain: "mgronlinelive.blogspot.com", domainId: 1885291 },
+    "admin_sprite": { password: "sprite444", domain: "spritebababi.blogspot.com", domainId: 1909856 }
 };
 
-// ISIKAN TOKEN API ADSTERRA ANDA DI SINI
+// TOKEN API ADSTERRA
 const ADSTERRA_API_KEY = "70fbdff30525470ba9112c82c234bd7f";
 const BASE_URL = "https://api3.adsterratools.com/publisher";
 
@@ -38,10 +38,10 @@ app.get('/api/stats', async (req, res) => {
         return res.status(403).json({ error: "Akses ditolak" });
     }
 
-    // Ambil tanggal dari kueri URL jika ada, jika tidak pakai hari ini
     const today = new Date().toISOString().split('T')[0];
     const startDate = req.query.start_date || today;
     const finishDate = req.query.finish_date || today;
+    const country = req.query.country || ""; // "" (Semua), "BREAKDOWN" (Per Negara), atau kode ISO ("ID", "US", dll)
 
     try {
         const headers = {
@@ -62,38 +62,69 @@ app.get('/api/stats', async (req, res) => {
             });
 
             if (!targetDomainObj) {
-                return res.json([{ domain: user.domain, impressions: 0, clicks: 0, ctr: "0%", cpm: 0, revenue: 0 }]);
+                return res.json([{
+                    domain: user.domain,
+                    country: country || 'Semua',
+                    impressions: 0,
+                    clicks: 0,
+                    ctr: "0%",
+                    cpm: 0,
+                    revenue: 0
+                }]);
             }
             targetDomainId = targetDomainObj.id;
         }
 
-        // Ambil data statistik sesuai tanggal yang dipilih pengguna
-        const statsRes = await axios.get(`${BASE_URL}/stats.json`, {
-            headers,
-            params: {
-                start_date: startDate,
-                finish_date: finishDate,
-                group_by: 'domain'
-            }
-        });
+        // Susun parameter request ke Adsterra
+        const params = {
+            start_date: startDate,
+            finish_date: finishDate,
+            domain: targetDomainId,
+            group_by: country === 'BREAKDOWN' ? 'country' : 'domain'
+        };
 
+        if (country && country !== 'BREAKDOWN') {
+            params.country = country;
+        }
+
+        const statsRes = await axios.get(`${BASE_URL}/stats.json`, { headers, params });
         const rawItems = statsRes.data.items || statsRes.data || [];
 
-        let filteredStats = rawItems
-            .filter(item => String(item.domain) === String(targetDomainId))
-            .map(item => ({
-                domain: user.domain,
-                impressions: item.impression || item.impressions || 0,
-                clicks: item.clicks || 0,
-                ctr: item.ctr || 0,
-                cpm: item.cpm || 0,
-                revenue: item.revenue || 0
-            }));
+        let filteredStats = [];
 
-        // Jika tidak ada data di tanggal yang dipilih, berikan nilai 0
+        if (country === 'BREAKDOWN') {
+            // Rincian per negara, diurutkan dari revenue tertinggi
+            filteredStats = rawItems
+                .map(item => ({
+                    domain: user.domain,
+                    country: item.country || '-',
+                    impressions: item.impression || item.impressions || 0,
+                    clicks: item.clicks || 0,
+                    ctr: item.ctr || 0,
+                    cpm: item.cpm || 0,
+                    revenue: item.revenue || 0
+                }))
+                .sort((a, b) => b.revenue - a.revenue);
+        } else {
+            // Total semua negara atau 1 negara spesifik
+            filteredStats = rawItems
+                .filter(item => String(item.domain) === String(targetDomainId))
+                .map(item => ({
+                    domain: user.domain,
+                    country: country || 'Semua',
+                    impressions: item.impression || item.impressions || 0,
+                    clicks: item.clicks || 0,
+                    ctr: item.ctr || 0,
+                    cpm: item.cpm || 0,
+                    revenue: item.revenue || 0
+                }));
+        }
+
+        // Jika tidak ada data, tampilkan 0
         if (filteredStats.length === 0) {
             filteredStats = [{
                 domain: user.domain,
+                country: country === 'BREAKDOWN' ? '-' : (country || 'Semua'),
                 impressions: 0,
                 clicks: 0,
                 ctr: "0%",
